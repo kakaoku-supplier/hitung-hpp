@@ -45,6 +45,14 @@ button {
 button:hover {
     background: #1e40af;
 }
+button.hapus {
+    background: #dc2626;
+    padding: 4px 10px;
+    font-size: 13px;
+}
+button.hapus:hover {
+    background: #991b1b;
+}
 .result {
     background: #e5e7eb;
     padding: 15px;
@@ -55,6 +63,16 @@ button:hover {
 .small {
     font-size: 12px;
     color: #555;
+}
+.row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.row input {
+    flex: 1;
+    min-width: 180px;
 }
 </style>
 </head>
@@ -97,6 +115,30 @@ button:hover {
     <p style="font-size:18px;">HPP Total per Cup: <b id="hppTotal">Rp 0</b></p>
 </div>
 
+<!-- DAFTAR PRODUK -->
+<h2>4. Daftar Produk</h2>
+<p class="small">Hitung HPP di atas, beri nama produk, lalu tambah ke daftar. Daftar tersimpan otomatis di browser ini dan bisa di-download sebagai file CSV (bisa dibuka di Excel / Google Sheets).</p>
+<div class="row">
+    <input id="namaProduk" placeholder="Nama produk, contoh: Es Kopi Gula Aren">
+    <button onclick="tambahProduk()">+ Tambah ke Daftar</button>
+</div>
+<table id="daftarProduk">
+<tr>
+    <th>No</th>
+    <th>Nama Produk</th>
+    <th>HPP Bahan</th>
+    <th>Overhead</th>
+    <th>HPP Total / Cup</th>
+    <th></th>
+</tr>
+<tbody id="daftarBody"></tbody>
+</table>
+<p class="small">Total produk di daftar: <b id="jumlahProduk">0</b></p>
+<div class="row">
+    <button onclick="downloadCSV()" style="background:#16a34a;">&#11015; Download Daftar (CSV)</button>
+    <button onclick="hapusSemua()" style="background:#6b7280;">Hapus Semua</button>
+</div>
+
 <p class="small">
 Catatan: Gunakan satuan gram (gr) atau mililiter (ml) agar akurat.
 </p>
@@ -104,6 +146,22 @@ Catatan: Gunakan satuan gram (gr) atau mililiter (ml) agar akurat.
 
 <script>
 let bahanList = [];
+let lastHpp = { bahan: 0, overhead: 0, total: 0 };
+let daftarProduk = [];
+try {
+    daftarProduk = JSON.parse(localStorage.getItem("daftarHppProduk") || "[]");
+    if (!Array.isArray(daftarProduk)) daftarProduk = [];
+} catch (e) {
+    daftarProduk = [];
+}
+
+function formatRp(n) {
+    return "Rp " + Math.round(n).toLocaleString();
+}
+
+function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
 
 function tambahBahan() {
     const table = document.getElementById("bahanDasar");
@@ -172,10 +230,86 @@ function hitung() {
         "Rp " + overhead.toLocaleString();
     document.getElementById("hppTotal").innerText =
         "Rp " + (totalBahan + overhead).toLocaleString();
+
+    lastHpp = { bahan: totalBahan, overhead: overhead, total: totalBahan + overhead };
 }
 
-// default 1 bahan
+function simpanDaftar() {
+    try {
+        localStorage.setItem("daftarHppProduk", JSON.stringify(daftarProduk));
+    } catch (e) {}
+}
+
+function renderDaftar() {
+    const tbody = document.getElementById("daftarBody");
+    tbody.innerHTML = "";
+    daftarProduk.forEach((p, i) => {
+        const row = tbody.insertRow();
+        row.innerHTML =
+            "<td>" + (i + 1) + "</td>" +
+            "<td>" + escapeHtml(p.nama) + "</td>" +
+            "<td>" + formatRp(p.bahan) + "</td>" +
+            "<td>" + formatRp(p.overhead) + "</td>" +
+            "<td>" + formatRp(p.total) + "</td>" +
+            '<td><button class="hapus" onclick="hapusProduk(' + i + ')">Hapus</button></td>';
+    });
+    document.getElementById("jumlahProduk").innerText = daftarProduk.length;
+    simpanDaftar();
+}
+
+function tambahProduk() {
+    const input = document.getElementById("namaProduk");
+    const nama = input.value.trim();
+    if (!nama) {
+        alert("Isi nama produk dulu.");
+        input.focus();
+        return;
+    }
+    hitung();
+    daftarProduk.push({ nama: nama, bahan: lastHpp.bahan, overhead: lastHpp.overhead, total: lastHpp.total });
+    input.value = "";
+    renderDaftar();
+}
+
+function hapusProduk(i) {
+    daftarProduk.splice(i, 1);
+    renderDaftar();
+}
+
+function hapusSemua() {
+    if (daftarProduk.length && confirm("Hapus semua produk dari daftar?")) {
+        daftarProduk = [];
+        renderDaftar();
+    }
+}
+
+function csvCell(s) {
+    return '"' + String(s).replace(/"/g, '""') + '"';
+}
+
+function downloadCSV() {
+    if (!daftarProduk.length) {
+        alert("Daftar masih kosong. Tambah produk dulu.");
+        return;
+    }
+    const head = "No;Nama Produk;HPP Bahan (Rp);Overhead per Cup (Rp);HPP Total per Cup (Rp)";
+    const lines = daftarProduk.map((p, i) =>
+        [i + 1, csvCell(p.nama), Math.round(p.bahan), Math.round(p.overhead), Math.round(p.total)].join(";")
+    );
+    const csv = "\uFEFF" + head + "\n" + lines.join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "daftar-hpp-produk.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+}
+
+// default 1 bahan + muat daftar tersimpan
 tambahBahan();
+renderDaftar();
 </script>
 
 </body>
