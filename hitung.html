@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>HPP Minuman per Cup</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f3f4f6;
+    padding: 20px;
+}
+.container {
+    max-width: 900px;
+    margin: auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+h2 {
+    margin-top: 25px;
+    border-bottom: 2px solid #e5e7eb;
+    padding-bottom: 5px;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+th, td {
+    padding: 8px;
+    border-bottom: 1px solid #ddd;
+}
+input {
+    width: 100%;
+    padding: 6px;
+}
+button {
+    padding: 8px 14px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+button:hover {
+    background: #1e40af;
+}
+.result {
+    background: #e5e7eb;
+    padding: 15px;
+    border-radius: 10px;
+    margin-top: 15px;
+    font-size: 16px;
+}
+.small {
+    font-size: 12px;
+    color: #555;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>Perhitungan HPP Minuman (Bahan → Per Cup)</h1>
+
+<!-- BAHAN DASAR -->
+<h2>1. Bahan Dasar</h2>
+<table id="bahanDasar">
+<tr>
+    <th>Nama Bahan</th>
+    <th>Total Qty (gr/ml)</th>
+    <th>Total Harga</th>
+    <th>Harga / gr-ml</th>
+</tr>
+</table>
+<button onclick="tambahBahan()">+ Tambah Bahan Dasar</button>
+
+<!-- RESEP -->
+<h2>2. Resep per Cup</h2>
+<table id="resep">
+<tr>
+    <th>Nama Bahan</th>
+    <th>Pakai (gr/ml)</th>
+    <th>Biaya</th>
+</tr>
+</table>
+
+<!-- OVERHEAD -->
+<h2>3. Biaya Tambahan</h2>
+<label>Overhead per Cup (cup, sedotan, gas)</label>
+<input type="number" id="overhead" value="0" oninput="hitung()">
+
+<!-- HASIL -->
+<div class="result">
+    <p>HPP Bahan per Cup: <b id="hppBahan">Rp 0</b></p>
+    <p>Total Overhead per Cup: <b id="hppOverhead">Rp 0</b></p>
+    <p style="font-size:18px;">HPP Total per Cup: <b id="hppTotal">Rp 0</b></p>
+</div>
+
+<p class="small">
+Catatan: Gunakan satuan gram (gr) atau mililiter (ml) agar akurat.
+</p>
+</div>
+
+<script>
+let bahanList = [];
+
+function tambahBahan() {
+    const table = document.getElementById("bahanDasar");
+    const row = table.insertRow();
+    const index = bahanList.length;
+
+    bahanList.push({ hargaPerUnit: 0 });
+
+    row.innerHTML = `
+        <td><input placeholder="Contoh: Gula" oninput="updateBahan(${index})"></td>
+        <td><input type="number" value="0" oninput="updateBahan(${index})"></td>
+        <td><input type="number" value="0" oninput="updateBahan(${index})"></td>
+        <td id="unit-${index}">Rp 0</td>
+    `;
+
+    tambahResep(index);
+}
+
+function tambahResep(index) {
+    const table = document.getElementById("resep");
+    const row = table.insertRow();
+
+    row.innerHTML = `
+        <td id="nama-${index}">-</td>
+        <td><input type="number" value="0" oninput="hitung()"></td>
+        <td id="biaya-${index}">Rp 0</td>
+    `;
+}
+
+function updateBahan(i) {
+    const table = document.getElementById("bahanDasar");
+    const nama = table.rows[i+1].cells[0].children[0].value;
+    const qty = Number(table.rows[i+1].cells[1].children[0].value);
+    const harga = Number(table.rows[i+1].cells[2].children[0].value);
+
+    const hargaPerUnit = qty > 0 ? harga / qty : 0;
+    bahanList[i].hargaPerUnit = hargaPerUnit;
+
+    document.getElementById(`unit-${i}`).innerText =
+        "Rp " + hargaPerUnit.toLocaleString();
+
+    document.getElementById(`nama-${i}`).innerText = nama || "-";
+
+    hitung();
+}
+
+function hitung() {
+    const resepTable = document.getElementById("resep");
+    let totalBahan = 0;
+
+    for (let i = 0; i < bahanList.length; i++) {
+        const pakai = Number(resepTable.rows[i+1].cells[1].children[0].value);
+        const biaya = pakai * bahanList[i].hargaPerUnit;
+
+        document.getElementById(`biaya-${i}`).innerText =
+            "Rp " + biaya.toLocaleString();
+
+        totalBahan += biaya;
+    }
+
+    const overhead = Number(document.getElementById("overhead").value);
+
+    document.getElementById("hppBahan").innerText =
+        "Rp " + totalBahan.toLocaleString();
+    document.getElementById("hppOverhead").innerText =
+        "Rp " + overhead.toLocaleString();
+    document.getElementById("hppTotal").innerText =
+        "Rp " + (totalBahan + overhead).toLocaleString();
+}
+
+// default 1 bahan
+tambahBahan();
+</script>
+
+</body>
+</html>
