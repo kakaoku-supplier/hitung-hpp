@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <title>HPP Minuman per Cup</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <style>
 body {
     font-family: Arial, sans-serif;
@@ -117,7 +119,7 @@ button.hapus:hover {
 
 <!-- DAFTAR PRODUK -->
 <h2>4. Daftar Produk</h2>
-<p class="small">Hitung HPP di atas, beri nama produk, lalu tambah ke daftar. Daftar tersimpan otomatis di browser ini dan bisa di-download sebagai file CSV (bisa dibuka di Excel / Google Sheets).</p>
+<p class="small">Hitung HPP di atas, beri nama produk, lalu tambah ke daftar. Daftar tersimpan otomatis di browser ini dan bisa di-download sebagai file PDF berupa tabel.</p>
 <div class="row">
     <input id="namaProduk" placeholder="Nama produk, contoh: Es Kopi Gula Aren">
     <button onclick="tambahProduk()">+ Tambah ke Daftar</button>
@@ -135,7 +137,7 @@ button.hapus:hover {
 </table>
 <p class="small">Total produk di daftar: <b id="jumlahProduk">0</b></p>
 <div class="row">
-    <button onclick="downloadCSV()" style="background:#16a34a;">&#11015; Download Daftar (CSV)</button>
+    <button onclick="downloadPDF()" style="background:#16a34a;">&#11015; Download Daftar (PDF)</button>
     <button onclick="hapusSemua()" style="background:#6b7280;">Hapus Semua</button>
 </div>
 
@@ -283,28 +285,46 @@ function hapusSemua() {
     }
 }
 
-function csvCell(s) {
-    return '"' + String(s).replace(/"/g, '""') + '"';
-}
-
-function downloadCSV() {
+function downloadPDF() {
     if (!daftarProduk.length) {
         alert("Daftar masih kosong. Tambah produk dulu.");
         return;
     }
-    const head = "No;Nama Produk;HPP Bahan (Rp);Overhead per Cup (Rp);HPP Total per Cup (Rp)";
-    const lines = daftarProduk.map((p, i) =>
-        [i + 1, csvCell(p.nama), Math.round(p.bahan), Math.round(p.overhead), Math.round(p.total)].join(";")
-    );
-    const csv = "\uFEFF" + head + "\n" + lines.join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "daftar-hpp-produk.csv";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(a.href);
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert("Gagal memuat pembuat PDF. Periksa koneksi internet lalu coba lagi.");
+        return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.text("Daftar HPP Produk", 14, 16);
+    doc.setFontSize(11);
+    const tanggal = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+    doc.text("Tanggal: " + tanggal, 14, 24);
+    const rows = daftarProduk.map((p, i) => [
+        i + 1,
+        p.nama,
+        Math.round(p.bahan).toLocaleString("id-ID"),
+        Math.round(p.overhead).toLocaleString("id-ID"),
+        Math.round(p.total).toLocaleString("id-ID")
+    ]);
+    doc.autoTable({
+        startY: 30,
+        head: [["No", "Nama Produk", "HPP Bahan (Rp)", "Overhead (Rp)", "HPP Total / Cup (Rp)"]],
+        body: rows,
+        theme: "grid",
+        headStyles: { fillColor: [37, 99, 235] },
+        styles: { fontSize: 10 },
+        columnStyles: {
+            0: { halign: "center", cellWidth: 12 },
+            2: { halign: "right" },
+            3: { halign: "right" },
+            4: { halign: "right" }
+        }
+    });
+    doc.setFontSize(11);
+    doc.text("Total produk: " + daftarProduk.length, 14, doc.lastAutoTable.finalY + 8);
+    doc.save("daftar-hpp-produk.pdf");
 }
 
 // default 1 bahan + muat daftar tersimpan
